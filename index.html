@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#05080f" />
+    <title>AgentFlow — AI Chat</title>
+    <style>
+      :root {
+         --bg: #05080f;
+         --panel: #070b14;
+         --cyan: #00ffcc;
+         --violet: #7b2fff;
+         --text: #e2e8f0;
+         --muted: #94a3b8;
+         --line: rgba(255, 255, 255, 0.08);
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+      html, body { height: 100%; }
+      body {
+         background: var(--bg);
+         color: var(--text);
+         font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         overscroll-behavior: none;
+         -webkit-text-size-adjust: 100%;
+      }
+      body::before {
+         content: "";
+         position: fixed;
+         inset: 0;
+         pointer-events: none;
+         background:
+           radial-gradient(420px 420px at -10% 0%, rgba(0, 255, 204, 0.12), transparent 70%),
+           radial-gradient(460px 460px at 110% 40%, rgba(123, 47, 255, 0.14), transparent 70%);
+         z-index: 0;
+      }
+      .app {
+         position: relative;
+         z-index: 1;
+         display: flex;
+         flex-direction: column;
+         height: 100dvh;
+         max-width: 860px;
+         margin: 0 auto;
+         padding-left: env(safe-area-inset-left);
+         padding-right: env(safe-area-inset-right);
+      }
+
+      /* header */
+      header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 14px 16px calc(14px + env(safe-area-inset-top)) 16px;
+        padding-top: calc(14px + env(safe-area-inset-top));
+        border-bottom: 1px solid var(--line);
+        background: rgba(7, 11, 20, 0.72);
+        backdrop-filter: blur(14px);
+        position: sticky;
+        top: 0;
+        z-index: 5;
+      }
+      .logo {
+        width: 38px;
+        height: 38px;
+        flex: 0 0 auto;
+        display: grid;
+        place-items: center;
+        border-radius: 12px;
+        border: 1px solid rgba(0, 255, 204, 0.4);
+        background: rgba(0, 255, 204, 0.1);
+        box-shadow: 0 0 18px rgba(0, 255, 204, 0.22);
+      }
+      .logo svg { width: 20px; height: 20px; stroke: var(--cyan); fill: none; stroke-width: 2; }
+      .brand { min-width: 0; }
+      .brand h1 { font-size: 15px; font-weight: 600; letter-spacing: 0.02em; color: #fff; }
+
+.brand p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: rgba(0, 255, 204, 0.7);
+  margin-top: 2px;
+}
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 8px var(--cyan);
+  animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.icon-btn {
+  margin-left: auto;
+  height: 40px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.icon-btn:hover { color: #fff; border-color: rgba(0, 255, 204, 0.3); }
+.icon-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; }
+
+/* messages */
+main {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 18px 16px 8px;
+}
+.thread { display: flex; flex-direction: column; gap: 14px; }
+.row { display: flex; gap: 10px; align-items: flex-start; }
+.row.me { justify-content: flex-end; }
+.avatar {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  border: 1px solid rgba(0, 255, 204, 0.3);
+  background: rgba(0, 255, 204, 0.06);
+}
+.avatar svg { width: 15px; height: 15px; stroke: var(--cyan); fill: none; stroke-width: 2; }
+.bubble {
+  max-width: 82%;
+  padding: 11px 14px;
+  border-radius: 16px;
+  font-size: 14.5px;
+  line-height: 1.6;
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+}
+.row.bot .bubble {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--line);
+  border-bottom-left-radius: 5px;
+}
+.row.me .bubble {
+  background: rgba(0, 255, 204, 0.08);
+  border: 1px solid rgba(0, 255, 204, 0.22);
+  border-bottom-right-radius: 5px;
+
+       color: #f1f5f9;
+       white-space: pre-wrap;
+     }
+     .row.bot .bubble.error {
+       border-color: rgba(244, 63, 94, 0.35);
+       background: rgba(244, 63, 94, 0.08);
+       color: #fda4af;
+     }
+     .bubble p { margin: 0 0 8px; }
+     .bubble p:last-child { margin-bottom: 0; }
+     .bubble h4 { font-size: 14.5px; color: #fff; margin: 12px 0 6px; }
+     .bubble h4:first-child { margin-top: 0; }
+     .bubble ul, .bubble ol { margin: 6px 0 8px 20px; }
+     .bubble li { margin: 3px 0; }
+     .bubble code {
+       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+       font-size: 12.5px;
+       background: rgba(0, 0, 0, 0.45);
+       color: var(--cyan);
+       padding: 1px 5px;
+       border-radius: 5px;
+     }
+     .bubble pre {
+       background: rgba(0, 0, 0, 0.5);
+       border: 1px solid var(--line);
+       border-radius: 10px;
+       padding: 10px 12px;
+       overflow-x: auto;
+       margin: 8px 0;
+     }
+     .bubble pre code { background: none; padding: 0; color: #cbd5e1; }
+     .bubble a { color: var(--cyan); }
+     .bubble strong { color: #fff; }
+
+     .typing { display: flex; align-items: center; gap: 10px; padding: 4px 2px; }
+     .typing .core {
+       position: relative;
+       width: 26px;
+       height: 26px;
+       display: grid;
+       place-items: center;
+     }
+     .typing .core span {
+       position: absolute;
+       border-radius: 50%;
+       background: rgba(0, 255, 204, 0.35);
+       animation: ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+       inset: 0;
+     }
+     .typing .core i {
+       position: relative;
+       width: 8px;
+       height: 8px;
+       border-radius: 50%;
+       background: var(--cyan);
+       box-shadow: 0 0 12px var(--cyan);
+     }
+     @keyframes ping { 0% { transform: scale(0.55); opacity: 0.85; } 80%, 100% { transform: scale(1.5); opacity: 0; } }
+     .typing em {
+       font-style: normal;
+       font-size: 11px;
+       text-transform: uppercase;
+       letter-spacing: 0.18em;
+       color: rgba(0, 255, 204, 0.85);
+     }
+
+     /* empty state */
+     .empty {
+       height: 100%;
+       display: flex;
+       flex-direction: column;
+       align-items: center;
+       justify-content: center;
+       text-align: center;
+       padding: 20px 6px 30px;
+
+      }
+      .orb {
+        position: relative;
+        width: 74px;
+        height: 74px;
+        display: grid;
+        place-items: center;
+        margin-bottom: 18px;
+      }
+      .orb span {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        background: rgba(0, 255, 204, 0.14);
+        animation: ping 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+      }
+      .orb div {
+        position: relative;
+        width: 54px;
+        height: 54px;
+        display: grid;
+        place-items: center;
+        border-radius: 16px;
+        border: 1px solid rgba(0, 255, 204, 0.4);
+        background: rgba(0, 255, 204, 0.1);
+        box-shadow: 0 0 30px rgba(0, 255, 204, 0.28);
+      }
+      .orb svg { width: 26px; height: 26px; stroke: var(--cyan); fill: none; stroke-width: 2; }
+      .empty h2 { font-size: 21px; color: #fff; letter-spacing: -0.01em; }
+      .empty p {
+        max-width: 430px;
+        margin-top: 8px;
+        font-size: 13.5px;
+        line-height: 1.65;
+        color: var(--muted);
+      }
+      .chips {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 8px;
+        width: 100%;
+        max-width: 520px;
+        margin-top: 22px;
+      }
+      @media (min-width: 620px) { .chips { grid-template-columns: 1fr 1fr; } }
+      .chip {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-height: 44px;
+        padding: 10px 12px;
+        text-align: left;
+        font-size: 13px;
+        color: var(--muted);
+        border-radius: 12px;
+        border: 1px solid var(--line);
+        background: rgba(255, 255, 255, 0.02);
+        cursor: pointer;
+      }
+      .chip:hover { border-color: rgba(0, 255, 204, 0.32); background: rgba(0, 255, 204, 0.05); color: #e2e8f0; }
+      .chip b { font-size: 15px; }
+
+      /* composer */
+      footer {
+        padding: 10px 16px calc(14px + env(safe-area-inset-bottom)) 16px;
+        border-top: 1px solid var(--line);
+        background: rgba(7, 11, 20, 0.8);
+        backdrop-filter: blur(14px);
+      }
+      .composer {
+        display: flex;
+        align-items: flex-end;
+        gap: 10px;
+        padding: 8px 8px 8px 14px;
+        border-radius: 16px;
+
+        border: 1px solid var(--line);
+        background: rgba(255, 255, 255, 0.03);
+      }
+      .composer:focus-within { border-color: rgba(0, 255, 204, 0.35); box-shadow: 0 0 0 3px rgba(0, 255, 204, 0.07); }
+      textarea {
+         flex: 1;
+         resize: none;
+         border: 0;
+         outline: 0;
+         background: transparent;
+         color: var(--text);
+         font: inherit;
+         font-size: 16px;
+         line-height: 1.5;
+         max-height: 132px;
+         padding: 9px 0;
+      }
+      textarea::placeholder { color: #64748b; }
+      .send {
+         width: 44px;
+         height: 44px;
+         flex: 0 0 auto;
+         display: grid;
+         place-items: center;
+         border: 1px solid rgba(0, 255, 204, 0.35);
+         border-radius: 12px;
+         background: rgba(0, 255, 204, 0.1);
+         cursor: pointer;
+         transition: 0.15s;
+      }
+      .send svg { width: 19px; height: 19px; stroke: var(--cyan); fill: none; stroke-width: 2; }
+      .send:disabled { opacity: 0.4; cursor: not-allowed; }
+      .send:not(:disabled):hover { background: rgba(0, 255, 204, 0.2); box-shadow: 0 0 18px rgba(0, 255, 204, 0.22); }
+      .hint { margin-top: 7px; text-align: center; font-size: 11px; color: #475569; }
+      .hint a { color: #64748b; }
+      .rail-note { margin-top: 3px; }
+      .typing em.rail { color: #fbbf24; letter-spacing: 0.08em; text-transform: none; font-size: 12px; }
+      .typing .core.rail i { background: #fbbf24; box-shadow: 0 0 12px #fbbf24; }
+      .typing .core.rail span { background: rgba(251, 191, 36, 0.35); }
+      .bubble table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 13px; display: block; overflow-x: auto; }
+      .bubble td, .bubble th { padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+      ::-webkit-scrollbar { width: 8px; }
+      ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 8px; }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <header>
+         <div class="logo">
+           <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z" /></svg>
+         </div>
+         <div class="brand">
+           <h1>AgentFlow</h1>
+           <p><span class="dot"></span> AI assistant</p>
+         </div>
+         <button class="icon-btn" id="newChat" type="button" title="New chat">
+           <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14" /></svg>
+           New
+         </button>
+      </header>
+
+      <main id="scroller">
+        <div class="empty" id="empty">
+          <div class="orb">
+            <span></span>
+            <div>
+               <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z" /></svg>
+            </div>
+          </div>
+          <h2>One assistant. Every question.</h2>
+          <p>Type anything and get a real answer. Ask about live Indian Railways train status too.</p>
+          <div class="chips" id="chips"></div>
+        </div>
+        <div class="thread" id="thread"></div>
+      </main>
+
+      <footer>
+        <div class="composer">
+
+           <textarea id="input" rows="1" placeholder="Ask anything?" autocomplete="off"></textarea>
+           <button class="send" id="send" type="button" disabled title="Send">
+             <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4 20-7z" /></svg>
+           </button>
+        </div>
+        <div class="hint">AgentFlow can make mistakes. Check important information.<div class="rail-note">🚆 Live train data is fetched via public sources for informational purposes.</div></div>
+      </footer>
+    </div>
+
+    <script>
+      const MODEL = "gemini-3.5-flash-lite";
+      const KEY_STORE = "agentflow_gemini_key";
+      const SYSTEM =
+        "You are AgentFlow, a helpful autonomous AI assistant. Answer directly and completely, in the same language the user writes in. Use short paragraphs, bullet points and headings when they help. " +
+        "Whenever the user asks about Indian Railways, train running status, train delay, or station schedules, ALWAYS call the railway tool first to get real-time data, and reply in friendly, easy-to-understand Hinglish/Hindi/English matching the user's language. " +
+        "For live status: use bold for the train name/number, then bullets for current location, delay in minutes, last departed station, and next stations with expected times. " +
+        "Railway tools return raw text scraped from a public page: read it carefully and extract only what is actually there. If the data is missing, unclear, or the tool returns an error, say so honestly and NEVER invent a delay, location or time. " +
+        "For trains_between_stations, pass official station codes (e.g. NDLS = New Delhi, CSMT/BCT = Mumbai, HWH = Howrah, MAS = Chennai Central, SBC = Bengaluru). " +
+        "If the user gives only a train name, ask for the 5-digit train number if you are not sure about it.";
+
+      // Serverless route that fetches live railway data (see api/railway.js). Same-origin => no CORS problem.
+      const RAILWAY_API = "/api/railway";
+      const RAILWAY_TTL_MS = 120 * 1000; // 120s cache, same as the spec
+
+      const TOOLS = [
+        {
+          functionDeclarations: [
+            {
+              name: "get_live_train_status",
+              description:
+                "Fetches real-time live running status, current station, delay in minutes, and upcoming stations for any 5-digit Indian Railways train number.",
+              parameters: {
+                type: "OBJECT",
+                properties: {
+                  train_number: { type: "STRING", description: "5-digit Indian Railways train number, e.g. 12951" },
+                },
+                required: ["train_number"],
+              },
+            },
+            {
+              name: "get_trains_between_stations",
+              description:
+                "Finds Indian Railways trains running between two stations. Use official station codes like NDLS, BCT, HWH, MAS, SBC.",
+              parameters: {
+                type: "OBJECT",
+                properties: {
+                  from_station: { type: "STRING", description: "Source station code, e.g. NDLS" },
+                  to_station: { type: "STRING", description: "Destination station code, e.g. BCT" },
+                },
+                required: ["from_station", "to_station"],
+              },
+            },
+          ],
+        },
+      ];
+
+      const railCache = new Map();
+      async function runTool(name, args) {
+        let url;
+        if (name === "get_live_train_status") {
+          const t = String(args.train_number || "").replace(/\D/g, "");
+          if (!/^\d{5}$/.test(t)) return { error: "Invalid train number. It must be exactly 5 digits." };
+          url = RAILWAY_API + "?action=live&train=" + t;
+        } else if (name === "get_trains_between_stations") {
+          const f = String(args.from_station || "").trim().toUpperCase();
+          const to = String(args.to_station || "").trim().toUpperCase();
+          if (!/^[A-Z]{2,5}$/.test(f) || !/^[A-Z]{2,5}$/.test(to)) return { error: "Invalid station code. Use codes like NDLS or BCT." };
+          url = RAILWAY_API + "?action=between&from=" + f + "&to=" + to;
+        } else {
+          return { error: "Unknown tool: " + name };
+        }
+        const hit = railCache.get(url);
+        if (hit && Date.now() - hit.t < RAILWAY_TTL_MS) return hit.v;
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 20000);
+          const res = await fetch(url, { signal: ctrl.signal });
+          clearTimeout(timer);
+          const out = await res.json().catch(() => ({ error: "Railway service returned an unreadable response." }));
+          if (!res.ok && !out.error) out.error = "Railway service error " + res.status;
+          if (!out.error) railCache.set(url, { t: Date.now(), v: out });
+          return out;
+        } catch (e) {
+          return { error: "Could not reach the railway service (" + (e && e.name === "AbortError" ? "timeout" : "network") + "). The /api/railway route may not be deployed." };
+        }
+      }
+
+      async function callGemini(key, contents) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 90000);
+        try {
+          const res = await fetch(
+            "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent?key=" + encodeURIComponent(key),
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM }] }, contents: contents, tools: TOOLS }),
+              signal: controller.signal,
+            }
+          );
+          const raw = await res.json().catch(() => ({}));
+          return { res, raw };
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+      function getKey() {
+        let k = "";
+        try { k = localStorage.getItem(KEY_STORE) || ""; } catch (e) {}
+        if (!k) {
+          k = (prompt("Apni Gemini API key paste karo (aistudio.google.com se free milti hai):") || "").trim();
+          if (k) { try { localStorage.setItem(KEY_STORE, k); } catch (e) {} }
+        }
+        return k;
+      }
+      function clearKey() { try { localStorage.removeItem(KEY_STORE); } catch (e) {} }
+      const STORE_KEY = "agentflow_chat_v1";
+
+      const scroller = document.getElementById("scroller");
+      const thread = document.getElementById("thread");
+      const empty = document.getElementById("empty");
+      const chips = document.getElementById("chips");
+      const input = document.getElementById("input");
+      const sendBtn = document.getElementById("send");
+      const newChatBtn = document.getElementById("newChat");
+
+      const EXAMPLES = [
+         ["🧠", "Explain quantum computing in simple words"],
+         ["✉️", "Draft a polite follow-up email to a client"],
+         ["📄", "Write a professional resume summary for a developer"],
+         ["🏖️", "Plan a 7 day trip itinerary for Goa"],
+         ["💡", "Give me 10 business ideas for India in 2026"],
+         ["🧮", "Solve: if 3 pens cost 45 rupees, what do 7 cost?"],
+         ["🚆", "12951 Mumbai Rajdhani abhi kahan hai? Kitni late hai?"],
+         ["🚉", "New Delhi se Mumbai ke beech kaun si trains chalti hain?"],
+      ];
+
+      let messages = [];
+      let busy = false;
+
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
+        if (Array.isArray(saved)) messages = saved.filter((m) => m && typeof m.content === "string");
+      } catch (e) {
+        messages = [];
+      }
+
+      function save() {
+        try {
+          localStorage.setItem(STORE_KEY, JSON.stringify(messages.slice(-40)));
+        } catch (e) {}
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      }
+
+      function renderMarkdown(src) {
+        const blocks = [];
+        let text = escapeHtml(src);
+        text = text.replace(/```[a-z]*\n?([\s\S]*?)```/gi, (m, code) => {
+           blocks.push("<pre><code>" + code.replace(/\n$/, "") + "</code></pre>");
+           return "\u0000" + (blocks.length - 1) + "\u0000";
+        });
+        text = text
+           .replace(/`([^`]+)`/g, "<code>$1</code>")
+           .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+           .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+
+        const lines = text.split("\n");
+        let html = "";
+        let list = null;
+        let para = [];
+        const flushPara = () => {
+           if (para.length) {
+             html += "<p>" + para.join("<br>") + "</p>";
+             para = [];
+           }
+        };
+        const flushList = () => {
+
+            if (list) {
+              html += "</" + list + ">";
+              list = null;
+            }
+          };
+
+          for (const raw of lines) {
+            const line = raw.replace(/ $/, "");
+            if (/^\s*[-*] /.test(line)) {
+              flushPara();
+              if (list !== "ul") {
+                flushList();
+                html += "<ul>";
+                list = "ul";
+              }
+              html += "<li>" + line.replace(/^\s*[-*] /, "") + "</li>";
+            } else if (/^\s*\d+[.)] /.test(line)) {
+              flushPara();
+              if (list !== "ol") {
+                flushList();
+                html += "<ol>";
+                list = "ol";
+              }
+              html += "<li>" + line.replace(/^\s*\d+[.)] /, "") + "</li>";
+            } else if (/^#{1,4} /.test(line)) {
+              flushPara();
+              flushList();
+              html += "<h4>" + line.replace(/^#{1,4} /, "") + "</h4>";
+            } else if (line.trim() === "") {
+              flushPara();
+              flushList();
+            } else {
+              flushList();
+              para.push(line);
+            }
+          }
+          flushPara();
+          flushList();
+
+          return html.replace(/\u0000(\d+)\u0000/g, (m, i) => blocks[Number(i)]);
+      }
+
+      const BOT_ICON =
+        '<div class="avatar"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z" /></svg></div>';
+
+      function addRow(role, html, isError) {
+        const row = document.createElement("div");
+        row.className = "row " + (role === "user" ? "me" : "bot");
+        if (role === "user") {
+          row.innerHTML = '<div class="bubble">' + escapeHtml(html) + "</div>";
+        } else {
+          row.innerHTML = BOT_ICON + '<div class="bubble' + (isError ? " error" : "") + '">' + html + "</div>";
+        }
+        thread.appendChild(row);
+        return row;
+      }
+
+
+      function renderAll() {
+        thread.innerHTML = "";
+        empty.style.display = messages.length ? "none" : "flex";
+        messages.forEach((m) => {
+           if (m.role === "user") addRow("user", m.content);
+           else addRow("assistant", m.error ? escapeHtml(m.content) : renderMarkdown(m.content), Boolean(m.error));
+        });
+        scrollDown();
+      }
+
+      function scrollDown() {
+        requestAnimationFrame(() => {
+          scroller.scrollTop = scroller.scrollHeight;
+        });
+      }
+
+      function showTyping() {
+        const row = document.createElement("div");
+        row.className = "row bot";
+        row.id = "typing";
+        row.innerHTML =
+          BOT_ICON +
+          '<div class="bubble"><div class="typing"><div class="core" id="typingCore"><span></span><i></i></div><em id="typingLabel">thinking</em></div></div>';
+        thread.appendChild(row);
+        scrollDown();
+      }
+
+      function setTyping(label, rail) {
+        const l = document.getElementById("typingLabel");
+        const c = document.getElementById("typingCore");
+        if (l) { l.textContent = label; l.classList.toggle("rail", !!rail); }
+        if (c) c.classList.toggle("rail", !!rail);
+        scrollDown();
+      }
+
+      function hideTyping() {
+        const el = document.getElementById("typing");
+        if (el) el.remove();
+      }
+
+      function autoGrow() {
+        input.style.height = "auto";
+        input.style.height = Math.min(input.scrollHeight, 132) + "px";
+      }
+
+      function syncSend() {
+        sendBtn.disabled = busy || input.value.trim().length === 0;
+      }
+
+      async function send(text) {
+        const content = (text || "").trim();
+        if (!content || busy) return;
+
+        busy = true;
+        input.value = "";
+        autoGrow();
+        syncSend();
+
+        const history = messages.map((m) => ({ role: m.role, content: m.content }));
+        messages.push({ role: "user", content: content });
+        addRow("user", content);
+        empty.style.display = "none";
+        save();
+        showTyping();
+
+        try {
+          const key = getKey();
+          if (!key) throw new Error("nokey");
+          const contents = history.slice(-8).concat([{ role: "user", content: content }]).map((m) => ({
+            role: m.role === "assistant" ? "model" : "user",
+            parts: [{ text: String(m.content).slice(0, 4000) }],
+          }));
+
+          const data = {};
+          for (let turn = 0; turn < 5; turn++) {
+            const { res, raw } = await callGemini(key, contents);
+            if (!res.ok) {
+              if (res.status === 400 || res.status === 403) clearKey();
+              data.error = (raw.error && raw.error.message) || "Gemini error " + res.status;
+              if (res.status === 429) data.error = "Free limit poori ho gayi, thodi der baad try karo.";
+              break;
+            }
+            const parts = (raw.candidates && raw.candidates[0] && raw.candidates[0].content && raw.candidates[0].content.parts) || [];
+            const calls = parts.filter((p) => p.functionCall);
+            if (!calls.length) {
+              data.reply = parts.map((p) => p.text || "").join("");
+              break;
+            }
+            // Model asked for railway data: run the tool(s) and send results back
+            contents.push({ role: "model", parts: parts });
+            setTyping("Checking live Indian Railways status...", true);
+            const responses = await Promise.all(
+              calls.map(async (p) => ({
+                functionResponse: { name: p.functionCall.name, response: await runTool(p.functionCall.name, p.functionCall.args || {}) },
+              }))
+            );
+            contents.push({ role: "user", parts: responses });
+            setTyping("thinking", false);
+          }
+          hideTyping();
+
+          if (data.error || !data.reply) {
+            const msg = data.error || "The assistant could not reply. Please try again.";
+            messages.push({ role: "assistant", content: msg, error: true });
+            addRow("assistant", escapeHtml(msg), true);
+          } else {
+            messages.push({ role: "assistant", content: data.reply });
+            addRow("assistant", renderMarkdown(data.reply));
+          }
+        } catch (err) {
+          hideTyping();
+          const msg = "Connection problem. Check your internet and try again.";
+          messages.push({ role: "assistant", content: msg, error: true });
+          addRow("assistant", escapeHtml(msg), true);
+        } finally {
+          busy = false;
+          save();
+          syncSend();
+          scrollDown();
+          input.focus();
+        }
+
+      }
+
+      EXAMPLES.forEach(([icon, text]) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "chip";
+        b.innerHTML = "<b>" + icon + "</b><span>" + escapeHtml(text) + "</span>";
+        b.addEventListener("click", () => send(text));
+        chips.appendChild(b);
+      });
+
+      sendBtn.addEventListener("click", () => send(input.value));
+      input.addEventListener("input", () => {
+        autoGrow();
+        syncSend();
+      });
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          send(input.value);
+        }
+      });
+      newChatBtn.addEventListener("click", () => {
+        messages = [];
+        save();
+        renderAll();
+        input.focus();
+      });
+
+      renderAll();
+      syncSend();
+    </script>
+  </body>
+</html>
